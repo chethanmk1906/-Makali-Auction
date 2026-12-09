@@ -156,6 +156,7 @@ body[data-tab="s"]{--bgc:#0f4a4c;color:#fff}
 
 <section id="p">
  <div class="bar"><button class="btn dl" data-dl="p">Download Player List</button></div>
+ <div id="alg" class="card" style="max-width:480px"><h2>Sign in to add players</h2><div class="mu">Enter your email for a secure sign-in link. Signed-in participants can submit players; only approved organizers can manage the auction or view Aadhaar numbers.</div><label>Email</label><input id="alu" type="email" autocomplete="email"><div id="alm" style="color:#c0392b;min-height:20px;margin-top:6px;font-size:13px" aria-live="polite"></div><button class="btn" id="alb">Send sign-in link</button></div>
  <div class="g">
   <div class="card">
    <h2>Available players (search, then click to select)</h2>
@@ -172,6 +173,7 @@ body[data-tab="s"]{--bgc:#0f4a4c;color:#fff}
    </div>
    <div class="card">
     <h2>Add player</h2>
+     <div class="mu">Signed-in participants can submit players to the shared list. Player names and types are visible to everyone; Aadhaar numbers are private to organizers.</div>
     <label>Player type (select first)</label><select id="rl"><option value="">Select Batsman / Bowler / All Rounder</option><option>Batsman</option><option>Bowler</option><option>All Rounder</option></select>
     <label>Player name</label><input id="nn" autocomplete="off">
     <label>Aadhar number (12 digits, no duplicates)</label><input id="na" inputmode="numeric" maxlength="14" placeholder="xxxx-xxxx-xxxx" autocomplete="off"><div class="mu" id="nah"></div>
@@ -200,7 +202,6 @@ body[data-tab="s"]{--bgc:#0f4a4c;color:#fff}
 </section>
 
 <section id="a" class="hide">
- <div id="alg" class="card" style="max-width:380px"><h2>Organizer sign-in</h2><div class="mu">Enter an approved organizer email. We will email a secure sign-in link.</div><label>Email</label><input id="alu" type="email" autocomplete="email"><div id="alm" style="color:#c0392b;min-height:20px;margin-top:6px;font-size:13px" aria-live="polite"></div><button class="btn" id="alb">Send sign-in link</button></div>
  <div id="abody">
  <div class="bar"><button class="btn dl" data-dl="a">Download Purchases</button></div>
  <div class="card"><h2>Auction control</h2>
@@ -220,7 +221,7 @@ body[data-tab="s"]{--bgc:#0f4a4c;color:#fff}
  </div>
 </section>
 
-<section id="f" class="hide"><div class="bar"><button class="btn" id="ed">Add / Edit teams</button><button class="btn" id="sv">Save</button><button class="btn" id="bk">Show backup text</button><button class="btn" id="rs">Restore from backup text</button><button class="btn dl" data-dl="f">Download Final Teams</button></div><div id="edp" class="edp hide"></div><div id="svm"></div><textarea id="bt" class="hide" style="margin-bottom:12px"></textarea><div class="teams" id="tm"></div><div class="card" style="margin-top:14px"><h2>Shared database</h2><div class="mu">Live updates are shared automatically. Public viewers receive a sanitized copy; full player records are available only to signed-in organizers.</div><div id="dbm" class="mu" style="margin-top:6px" aria-live="polite"></div></div>
+<section id="f" class="hide"><div class="bar"><button class="btn" id="ed">Add / Edit teams</button><button class="btn" id="sv">Save</button><button class="btn" id="bk">Show backup text</button><button class="btn" id="rs">Restore from backup text</button><button class="btn dl" data-dl="f">Download Final Teams</button></div><div id="edp" class="edp hide"></div><div id="svm"></div><textarea id="bt" class="hide" style="margin-bottom:12px"></textarea><div class="teams" id="tm"></div><div class="card" style="margin-top:14px"><h2>Shared database</h2><div class="mu">Signed-in participants can add players. Only approved organizers can change auction data or view Aadhaar numbers; public player lists hide Aadhaar.</div><div id="dbm" class="mu" style="margin-top:6px" aria-live="polite"></div></div>
 <div class="card" style="margin-top:14px"><h2>Edit history (original and edited details kept separately)</h2><div class="sc"><table id="hist"></table></div></div></section>
 
 <section id="m" class="hide">
@@ -367,10 +368,16 @@ function render(){
  var b=parseInt($("bid").value,10);$("nx").textContent=isNaN(b)?"-":fmt(b+1000)}
 
 function okName(n){return /^[\p{L}][\p{L}\s.'\-]*$/u.test(n)&&(n.match(/\p{L}/gu)||[]).length>=3}
-function addMany(rows){
+function showAddResult(ok,errs){
+ var m=$("msg");m.className=ok?"ok":"";m.textContent=(ok?"Added "+ok+" player(s).":"")+(errs.length?(ok?"\n":"")+"Not added ("+errs.length+"):\n"+errs.slice(0,10).join("\n")+(errs.length>10?"\n...and "+(errs.length-10)+" more":""):"")
+}
+function addMany(rows,onSharedSave){
  var role=$("rl").value;if(!role){$("msg").className="";$("msg").textContent="Select the player type (Batsman, Bowler or All Rounder) first.";return false}
+ if(!rows.length){$("msg").className="";$("msg").textContent="Enter at least one player.";return false}
+ var sharedSubmit=DB_CONFIGURED&&!ORG;
+ if(sharedSubmit&&!AUTHENTICATED){$("msg").textContent="Sign in before submitting players.";return false}
  var seen={};S.players.forEach(function(p){if(p.aadhar)seen[p.aadhar]=1});
- var ok=0,errs=[];
+ var ok=0,errs=[],pending=[];
  rows.forEach(function(r,n){
   var name=r[0].trim().replace(/[|\n]/g," "),raw=r[1];
   if(!name){errs.push("Row "+(n+1)+": name is empty");return}
@@ -379,18 +386,35 @@ function addMany(rows){
   var d=raw.replace(/\D/g,"");
   if(d.length!==12){errs.push(name+": Aadhar must be exactly 12 digits (got "+d.length+")");return}
   if(seen[d]){errs.push(name+": duplicate Aadhar "+fa(d));return}
-  seen[d]=1;S.players.push({name:name,aadhar:d,role:role});ok++});
+  seen[d]=1;
+  var player={name:name,aadhar:d,role:role};
+  if(sharedSubmit)pending.push(player);else S.players.push(player);
+  ok++});
+ if(sharedSubmit){
+  if(!pending.length){showAddResult(0,errs);return false}
+  $("add1").disabled=true;$("add").disabled=true;
+  Promise.all(pending.map(function(p){
+   return SB.rpc("submit_auction_player",{player_name:p.name,player_aadhaar:p.aadhar,player_role:p.role})
+    .then(function(r){return{player:p,error:r.error}})
+  })).then(function(results){
+   var saved=0;
+   results.forEach(function(r){if(r.error)errs.push(r.player.name+": "+r.error.message);else saved++});
+   var refresh=saved?syncPull(true).then(function(){render()}):Promise.resolve();
+   return refresh.then(function(){showAddResult(saved,errs);if(saved===pending.length&&!errs.length&&onSharedSave)onSharedSave()})
+  }).catch(function(e){showAddResult(0,errs.concat(["Could not submit players: "+e.message]))})
+   .then(function(){orgGate()});
+  return false
+ }
  var saved=save();render();
- if(saved){var m=$("msg");m.className=errs.length?"":"ok";
- m.textContent=(ok?"Added "+ok+" player(s).":"")+(errs.length?(ok?"\n":"")+"Not added ("+errs.length+"):\n"+errs.slice(0,10).join("\n")+(errs.length>10?"\n...and "+(errs.length-10)+" more":""):"")}
+ if(saved)showAddResult(ok,errs);
  return errs.length===0}
-$("add1").onclick=function(){if(addMany([[$("nn").value,$("na").value]])){$("nn").value="";$("na").value="";$("nah").textContent=""}};
+$("add1").onclick=function(){var clear=function(){$("nn").value="";$("na").value="";$("nah").textContent=""};if(addMany([[$("nn").value,$("na").value]],clear))clear()};
 $("add").onclick=function(){
  var rows=[];
  $("ta").value.split("\n").forEach(function(l){l=l.trim();if(!l)return;
   var m=l.match(/^(.*?)[\s,;|-]+(\d[\d\s-]*)$/);
   rows.push(m?[m[1],m[2]]:[l,"x"])});
- if(addMany(rows))$("ta").value=""};
+ if(addMany(rows,function(){$("ta").value=""}))$("ta").value=""};
 $("q").oninput=render;$("aq").oninput=render;
 $("aq").onfocus=function(){AF=true;render()};
 $("aq").onblur=function(){setTimeout(function(){AF=false;render()},250)};
@@ -498,21 +522,23 @@ $("sv").onclick=function(){var ok=save();try{if(navigator.storage&&navigator.sto
 $("bk").onclick=function(){var t=$("bt");t.classList.remove("hide");t.value=JSON.stringify({p:S.players.map(function(p){return p.name+"|"+p.aadhar+"|"+(p.role||"")}).join("\n"),sel:S.selected,pu:S.purchases,ic:S.icons,tm:TEAMS,ow:OWN,fx:FX,mn:MN,ac:ACT,hs:HIST,sc:SC,nt:NOTES,ov:OVN,mb:MOB});t.select();$("svm").textContent="Copy this text and keep it safe (Notes, WhatsApp or email)."};
 $("rs").onclick=function(){if(needOrg())return;var t=$("bt");if(t.classList.contains("hide")||!t.value.trim()){t.classList.remove("hide");t.value="";$("svm").textContent="Paste your backup text in the box, then click Restore again.";return}try{var o=JSON.parse(t.value);S={players:unpack(o.p),selected:o.sel||null,purchases:o.pu||[],icons:o.ic||[]};if(o.tm&&o.tm.length===10)TEAMS=o.tm;if(o.ow&&o.ow.length===10)OWN=o.ow;if(o.fx){FX=o.fx;MN=o.mn||0}ACT=(o.ac&&o.ac.length===10)?o.ac:ACT.map(function(){return true});HIST=o.hs||[];SC=o.sc||{};NOTES=o.nt||"";OVN=o.ov||0;MOB=o.mb||0;save();render();t.value="";t.classList.add("hide");$("svm").textContent="Backup restored."}catch(e){$("svm").textContent="That backup text is not valid."}};
 function confirmOrganizerAction(t,cb){if(needOrg())return;if(window.confirm(t)&&cb)cb()}
-var ORG=false,SCLOG=false;
+var ORG=false,SCLOG=false,AUTHENTICATED=false;
 function orgGate(){
  var canEdit=ORG||!DB_CONFIGURED;
- $("alg").classList.toggle("hide",canEdit);$("abody").classList.remove("hide");$("nt").readOnly=!canEdit;
- $("lo").classList.toggle("hide",!SB||!ORG);SCLOG=canEdit;
+ var canSubmitPlayers=DB_CONFIGURED&&AUTHENTICATED&&!ORG;
+ $("alg").classList.toggle("hide",!SB||AUTHENTICATED);$("abody").classList.remove("hide");$("nt").readOnly=!canEdit;
+ $("lo").classList.toggle("hide",!SB||!AUTHENTICATED);SCLOG=canEdit;
  var viewFields={q:1,aq:1,mcs:1,sm:1,alu:1,alb:1};
+ var submitFields={rl:1,nn:1,na:1,ta:1,add1:1,add:1};
  document.querySelectorAll("#p button,#p input,#p select,#p textarea,#a button,#a input,#a select,#a textarea,#f button,#f input,#f select,#f textarea,#m button,#m input,#m select,#m textarea,#s button,#s input,#s select,#s textarea").forEach(function(el){
   if(el.classList.contains("dl")||viewFields[el.id])return;
-  el.disabled=!canEdit
+  el.disabled=!canEdit&&!(canSubmitPlayers&&submitFields[el.id])
  });
 }
 function orgLogin(){
  var email=$("alu").value.trim().toLowerCase();
- if(!SB){$("alm").textContent="Organizer sign-in is not configured yet.";return}
- if(!email){$("alm").textContent="Enter an organizer email.";return}
+ if(!SB){$("alm").textContent="Shared sign-in is not configured yet.";return}
+ if(!email){$("alm").textContent="Enter your email.";return}
  $("alb").disabled=true;$("alm").textContent="Sending a secure sign-in link...";
  SB.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.origin+location.pathname}}).then(function(r){
   $("alb").disabled=false;
@@ -521,7 +547,7 @@ function orgLogin(){
  }).catch(function(e){$("alb").disabled=false;$("alm").textContent="Could not send sign-in link: "+e.message});
 }
 $("alb").onclick=orgLogin;$("alu").onkeydown=function(e){if(e.key==="Enter")orgLogin()};
-function needOrg(){if(ORG||!DB_CONFIGURED)return false;toast("Sign in with an approved organizer email to make shared edits.");return true}
+function needOrg(){if(ORG||!DB_CONFIGURED)return false;toast("This action requires an approved organizer account.");return true}
 $("lo").onclick=function(){
  if(!SB)return;
  SB.auth.signOut().then(function(r){if(r.error)setSync("err",r.error.message)}).catch(function(e){setSync("err",e.message)});
@@ -829,10 +855,10 @@ if(DB_CONFIGURED&&window.supabase&&window.supabase.createClient)SB=window.supaba
 function cs(v){if(v&&typeof v==="object"){if(Array.isArray(v))return"["+v.map(function(x){return(x===""||x===undefined)?"null":cs(x)}).join(",")+"]";return"{"+Object.keys(v).sort().filter(function(k){var x=v[k];return x!==""&&x!==null&&x!==undefined}).map(function(k){return JSON.stringify(k)+":"+cs(v[k])}).join(",")+"}"}return JSON.stringify(v===undefined?null:v)}
 function syncData(){return{p:S.players.map(function(p){return p.name+"|"+p.aadhar+"|"+(p.role||"")}).join("\n"),sel:S.selected,pu:S.purchases,ic:S.icons,tm:TEAMS,ow:OWN,ac:ACT,fx:FX,mn:MN,nt:NOTES,hs:HIST,sc:SC,ov:OVN,mb:MOB}}
 function setSync(st,detail){
- var t=st==="ok"?(ORG?"● Live shared database connected":"● Live public view · organizer sign-in required to edit"):
+ var t=st==="ok"?(ORG?"● Live shared database · organizer access":AUTHENTICATED?"● Live shared database · signed in to submit players":"● Live public view · sign in to add players"):
   (st==="err"?"● Shared database error: "+(detail||"connection failed"):
   (st==="pending"?"● Connecting to shared database...":
-  (SB?"○ Waiting for organizer sign-in":"○ Saved on this device only (shared database not configured)")));
+  (SB?"○ Sign in to submit players":"○ Saved on this device only (shared database not configured)")));
  $("sst").textContent=t;$("dbm").textContent=t
 }
 function applyKey(k,v){
@@ -888,12 +914,13 @@ function syncPull(force){
 }
 function authSession(session){
  SNAP={};firstDone=0;lastV=0;
+ AUTHENTICATED=!!session;
  if(!session){ORG=false;SCLOG=false;syncPull(true).then(render);return}
  setSync("pending");
  SB.rpc("is_auction_organizer").then(function(r){
   if(r.error)throw r.error;
   ORG=r.data===true;SCLOG=ORG;
-  if(!ORG)$("alm").textContent="This email is not on the organizer list. Contact the app owner.";
+  if(!ORG)$("alm").textContent="Signed in. You can submit players; organizers manage auction data.";
   syncPull(true).then(render)
  }).catch(function(e){ORG=false;SCLOG=false;setSync("err",e.message);render()})
 }
