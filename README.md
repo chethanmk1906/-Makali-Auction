@@ -1,27 +1,38 @@
-# MPL Auction
+# MPL Auction App
 
-Static web app for the MPL auction, teams, match table, and live scoring.
+Single-page app (`index.html`) with Supabase shared data, installable as an app (PWA), hosted free on GitHub Pages.
 
-## Shared hosting
+## 1. Supabase (one time)
+1. supabase.com > New project.
+2. SQL Editor > New query > paste `supabase-schema.sql` > Run.
+3. Project Settings > API: copy **Project URL** and **anon public** key.
+4. Paste both into `supabase-config.js`.
 
-GitHub Pages hosts the site over HTTPS. The included GitHub Actions workflow deploys the repository root when changes are pushed to `main`.
+## 2. Test on your PC
+Open `index.html` in Chrome. The sync status at the top should show connected. Open it on a second device/browser: changes appear within a few seconds.
 
-Shared edits require Supabase. Until a Supabase project is configured, the app only saves data in the current browser.
+## 3. Publish
+```
+cd C:\Users\anuma\Downloads\mpl-auction-app
+git add .
+git commit -m "Supabase + enrolment switch"
+git push
+```
+GitHub repo > Settings > Pages > Source: **GitHub Actions**. After the workflow finishes your link is `https://<your-user>.github.io/<repo>/`.
 
-1. Create a Supabase project on the free plan.
-2. In its SQL Editor, run `supabase-schema.sql`.
-3. Add each approved organizer email to `public.auction_organizers`, for example:
+## 4. Install as an app
+- Android Chrome: menu > Install app
+- iPhone Safari: Share > Add to Home Screen
+- PC Chrome/Edge: install icon in the address bar
 
-   ```sql
-   insert into public.auction_organizers (email)
-   values (lower('mkchethan1998@example.com'))
-   on conflict (email) do nothing;
-   ```
+## Notes
+- `mpl-supabase.js` is no longer used; you can delete it.
+- Every release: change `CACHE = "mpl-v1"` in `sw.js` to `mpl-v2`, etc.
+- The anon key is public by design. Passwords in the app are client-side only, so they stop accidents, not determined attackers.
 
-4. In `supabase-config.js`, set the Supabase Project URL and the public `anon` key. Do not put a `service_role` key in this file or in the GitHub repository.
-5. In Supabase Authentication, allow email sign-ups and keep email magic-link sign-in enabled. In URL Configuration, set the site URL to the GitHub Pages URL and add that same URL to the allowed redirect URLs.
-6. Publish the repository with GitHub Pages using GitHub Actions.
 
-Public visitors receive a sanitized copy of shared data with Aadhaar values removed. Signed-in users can submit new players; player names and types become visible to everyone. Only emails listed in `auction_organizers` can read full records or manage auction data. Add each organizer to that table; do not make the database tables directly readable or writable. If you have already run this schema, run the updated `supabase-schema.sql` again to install the participant submission function.
-
-The Supabase URL and `anon` key are public browser configuration. Database safety depends on running the supplied SQL schema and keeping its access rules intact.
+## Passwords (not stored in the web page)
+Passwords are checked on the Supabase server, so they cannot be read in the browser or on GitHub.
+1. Run `supabase-schema.sql` once in Supabase > SQL Editor.
+2. Open the private file `set-passwords.sql` (kept on your computer, never uploaded), put your own passwords, and run it.
+3. To change a password later, edit that file and run it again.

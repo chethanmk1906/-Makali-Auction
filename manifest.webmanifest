@@ -1,15 +1,13 @@
 {
   "name": "MPL Auction",
-  "short_name": "MPL Auction",
-  "description": "Player auction, teams, match table and live cricket scoring",
-  "start_url": "./",
+  "short_name": "MPL",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#1f3a8a",
-  "theme_color": "#1f3a8a",
+  "background_color": "#177a40",
+  "theme_color": "#177a40",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }
