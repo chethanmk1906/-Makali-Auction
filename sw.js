@@ -1,6 +1,6 @@
 // Network-first: users always get the newest version; cache is only an offline fallback.
 // Bump CACHE on every release.
-const CACHE = "mpl-v75";
+const CACHE = "mpl-v76";
 const FILES = ["./", "./index.html", "./supabase-config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).catch(() => {}))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

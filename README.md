@@ -36,3 +36,8 @@ Passwords are checked on the Supabase server, so they cannot be read in the brow
 1. Run `supabase-schema.sql` once in Supabase > SQL Editor.
 2. Open the private file `set-passwords.sql` (kept on your computer, never uploaded), put your own passwords, and run it.
 3. To change a password later, edit that file and run it again.
+
+## More tournaments (SPL and others)
+- Run `supabase-schema.sql` once in Supabase (safe to run again, MPL passwords and data are kept).
+- On the MPL page press the `+` button at the top. Enter a short code (for example SPL), a name, one username, one password and the MPL admin password.
+- The new tournament opens at `https://YOUR-SITE/?t=SPL` with its own data and its own logins. MPL opens at the normal link.
