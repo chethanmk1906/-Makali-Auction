@@ -738,9 +738,9 @@ setTimeout(function(){try{if(window.sndHit)window.sndHit(true)}catch(e){}},1200)
   <div id="who" class="bsub who"></div>
  </div>
  <div class="menus">
+  <button class="ddb lob" id="tnew" title="Add a new tournament (for example SPL)" aria-label="Add a new tournament" style="font-size:22px;font-weight:700;line-height:1;padding:4px 14px">+</button>
   <button class="ddb" data-dd="m">Matches &#9662;</button>
   <button class="ddb" data-dd="r">Rank list &#9662;</button>
-  <button class="ddb lob" id="tnew" title="New tournament" aria-label="New tournament">+</button>
   <button class="ddb lob" id="snd" title="Sound on / off" aria-label="Sound on or off">&#128266;</button>
   <button class="ddb lob" id="lo">Logout</button>
  </div>
@@ -1005,10 +1005,10 @@ setTimeout(function(){try{if(window.sndHit)window.sndHit(true)}catch(e){}},1200)
 
 <input type="file" id="phc" accept="image/*" class="hide">
 <div id="tnm" class="mo hide"><div class="mdl"><div class="mdh"><h2>Tournaments</h2><button class="pen" data-mx="tnm" title="Close">&#10005;</button></div>
- <form id="tnf" class="blf" autocomplete="off"><div class="mu">Create a new tournament (for example SPL). It gets its own players, teams, matches and scores. One username and one password are set for every login and every action password (Remove player, Confirm purchase and so on) of that tournament.</div>
+ <form id="tnf" class="blf" autocomplete="off"><div class="mu">Add a tournament (for example SPL). It gets its own players, teams, matches and scores. Set one user name and one password; they are used for every login and every action password (Remove player, Confirm purchase and so on) of that tournament. You can add as many tournaments as you need. Tap a tournament below to see its logins and passwords.</div>
  <input id="tn_c" type="text" maxlength="12" placeholder="Short code, for example SPL" autocomplete="off"><input id="tn_n" type="text" maxlength="60" placeholder="Full name, for example Sunrise Premier League" autocomplete="off">
  <input id="tn_u" type="text" placeholder="Username for all logins" autocomplete="off"><input id="tn_p" type="password" placeholder="One password for everything (at least 4 characters)" autocomplete="new-password">
- <input id="tn_a" type="password" placeholder="MPL admin password (the Change passwords one)" autocomplete="off">
+ <div id="tn_oc" class="hide"><div class="mu" style="margin-top:6px">Confirm your MPL organiser login (the one used in the Auction tab):</div><input id="tn_ou" type="text" placeholder="MPL organiser user name" autocomplete="off"><input id="tn_op" type="password" placeholder="MPL organiser password" autocomplete="off"></div>
  <div id="tn_m" class="terr"></div><div class="btnrow" style="display:flex;gap:8px"><button type="submit" class="btn" id="tn_go">Create tournament</button><button type="button" class="btn s" data-mx="tnm">Close</button></div></form>
  <h3 style="margin:12px 0 4px">Tournaments</h3><div id="tn_l" class="mu">Loading...</div></div></div>
 <div id="tlm" class="mo hide"><div class="mdl"><div class="mdh"><h2>Enter your team name</h2><button class="pen" data-mx="tlm" title="Close">&#10005;</button></div>
@@ -1340,8 +1340,10 @@ $("sv").onclick=function(){var ok=save();try{if(navigator.storage&&navigator.sto
 $("bk").onclick=function(){var t=$("bt");t.classList.remove("hide");t.value=JSON.stringify({p:packP(),sel:S.selected,pu:S.purchases,ic:S.icons,un:S.unsold,tm:TEAMS,ow:OWN,fx:FX,mn:MN,ac:ACT,hs:HIST,sc:SC,nt:NOTES,ov:OVN,mb:MOB,ph:PH,br:BRAND,tl:TL,bd:BUDGET,mp:MAXP,tt:TBTXT,en:EN});t.select();$("svm").textContent="Copy this text and keep it safe (Notes, WhatsApp or email)."};
 $("rs").onclick=function(){if(needOrg())return;var t=$("bt");if(t.classList.contains("hide")||!t.value.trim()){t.classList.remove("hide");t.value="";$("svm").textContent="Paste your backup text in the box, then click Restore again.";return}try{var o=JSON.parse(t.value);S={players:unpack(o.p),selected:o.sel||null,purchases:o.pu||[],icons:o.ic||[],unsold:o.un||[]};if(o.tm&&o.tm.length===10)TEAMS=o.tm;if(o.ow&&o.ow.length===10)OWN=o.ow;if(o.fx){FX=o.fx;MN=o.mn||0}ACT=(o.ac&&o.ac.length===10)?o.ac:ACT.map(function(){return true});HIST=o.hs||[];SC=o.sc||{};NOTES=o.nt||"";OVN=o.ov||0;MOB=o.mb||0;PH=o.ph||{};TL=o.tl||{};BRAND=o.br||TID||"MPL";TBTXT=o.tt||"";EN=o.en===0?0:1;save();render();t.value="";t.classList.add("hide");$("svm").textContent="Backup restored."}catch(e){$("svm").textContent="That backup text is not valid."}};
 var pwBusy=false;
+var ORGC=null;
 function pwCheck(act,usr,pw,cb){
  if(typeof sbOn!=="function"||!sbOn()){cb("off");return}
+ if(act==="org"&&!TID){var cb0=cb;cb=function(r){if(r===true)ORGC={u:usr||"",p:pw||""};cb0(r)}}
  var done=false,t=setTimeout(function(){if(!done){done=true;cb("err")}},12000);
  fetch(DBURL+"/rest/v1/rpc/mpl_check",{method:"POST",headers:sbH(),body:JSON.stringify({act:TP+act,usr:usr||"",pw:pw||""})}).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){if(done)return;done=true;clearTimeout(t);cb(j===true)}).catch(function(){if(done)return;done=true;clearTimeout(t);cb("err")})}
 function pwWhy(r,wm){return r==="off"?"Shared database is not connected. Passwords are checked on the server.":(r==="err"?"Cannot reach the server. Check the internet and try again.":wm)}
@@ -2405,19 +2407,27 @@ $("actlist").onclick=function(e){var b=e.target.closest?e.target.closest("button
  if(sd||ic||sl){toast(p.name+" is already in the auction ("+(sd?"sold":(ic?"ICON player":"selected now"))+"), so it cannot be rejected.");return}
  p.status="r";save();render();toast(p.name+" rejected. It will not appear in the Auction.")};
 function tnLink(c){return location.origin+location.pathname+"?t="+c}
-function tnList(){var el=$("tn_l");if(!sbOn()){el.textContent="The shared database is not connected.";return}
+function tnCred(){if(ORGC)return ORGC;var u=$("tn_ou").value.trim(),p=$("tn_op").value;return(u&&p)?{u:u,p:p}:null}
+function tnList(){var el=$("tn_l");$("tn_oc").classList.toggle("hide",!!ORGC);if(!sbOn()){el.textContent="The shared database is not connected.";return}
  fetch(DBURL+"/rest/v1/mpl_tournaments?select=code,name&order=created_at",{headers:sbH()}).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(a){
-  el.innerHTML='<div class="fr"><span class="fn">'+esc(BRAND)+'</span><span class="fv">This tournament (parent)</span></div>'+((a||[]).map(function(x){return'<div class="fr"><span class="fn">'+esc(x.code)+'</span><span class="fv">'+esc(x.name||"")+' <a href="'+esc(tnLink(x.code))+'" target="_blank" rel="noopener">Open</a> <button type="button" class="btn s sm2" data-tcp="'+esc(x.code)+'">Copy link</button></span></div>'}).join("")||'<div class="mu">No other tournament yet.</div>')}).catch(function(){el.textContent="Could not load the list. Run supabase-schema.sql once in Supabase."})}
+  el.innerHTML='<div class="fr"><span class="fn">'+esc(BRAND)+'</span><span class="fv">This tournament (parent)</span></div>'+((a||[]).map(function(x){return'<div class="fr"><span class="fn">'+esc(x.code)+'</span><span class="fv">'+esc(x.name||"")+' <a href="'+esc(tnLink(x.code))+'" target="_blank" rel="noopener">Open</a> <button type="button" class="btn s sm2" data-tcp="'+esc(x.code)+'">Copy link</button> <button type="button" class="btn sm2" data-tcv="'+esc(x.code)+'">Logins &amp; passwords</button><div id="tnv_'+esc(x.code)+'" class="mu"></div></span></div>'}).join("")||'<div class="mu">No other tournament yet.</div>')}).catch(function(){el.textContent="Could not load the list. Run supabase-schema.sql once in Supabase."})}
 if(TID)$("tnew").style.display="none";
-$("tnew").onclick=function(){$("tn_m").textContent="";openMo("tnm");tnList()};
-$("tnf").onsubmit=function(e){e.preventDefault();var m=$("tn_m"),c=$("tn_c").value.trim().toUpperCase(),nm=$("tn_n").value.trim(),u=$("tn_u").value.trim(),p=$("tn_p").value,a=$("tn_a").value;m.className="terr";
+$("tnew").onclick=function(){if(needOrg())return;$("tn_m").textContent="";openMo("tnm");tnList()};
+$("tnf").onsubmit=function(e){e.preventDefault();var m=$("tn_m"),c=$("tn_c").value.trim().toUpperCase(),nm=$("tn_n").value.trim(),u=$("tn_u").value.trim(),p=$("tn_p").value,cr=tnCred();m.className="terr";
  if(!sbOn()){m.textContent="The shared database is not connected.";return}
  if(!/^[A-Z0-9]{2,12}$/.test(c)||c==="MPL"){m.textContent="Short code: 2 to 12 letters or numbers, and not MPL.";return}
- if(!u){m.textContent="Enter a username.";return}if(p.length<4){m.textContent="Password must be at least 4 characters.";return}if(!a){m.textContent="Enter the MPL admin password.";return}
+ if(!u){m.textContent="Enter a user name.";return}if(p.length<4){m.textContent="Password must be at least 4 characters.";return}if(!cr){m.textContent="Enter your MPL organiser login above.";return}
  m.textContent="Creating...";
- fetch(DBURL+"/rest/v1/rpc/mpl_create",{method:"POST",headers:sbH(),body:JSON.stringify({adm:a,code:c,nm:nm||c,usr:u,pw:p})}).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){
-  if(j===true){m.className="";m.textContent="Created. Link: "+tnLink(c);$("tn_p").value="";$("tn_a").value="";$("tn_c").value="";$("tn_n").value="";$("tn_u").value="";tnList()}
-  else m.textContent="Not created. Check the MPL admin password, and that the code is new."}).catch(function(){m.textContent="Could not reach the database. Run the new supabase-schema.sql once in Supabase."})};
+ fetch(DBURL+"/rest/v1/rpc/mpl_create",{method:"POST",headers:sbH(),body:JSON.stringify({ou:cr.u,op:cr.p,code:c,nm:nm||c,usr:u,pw:p})}).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){
+  if(j===true){m.className="";m.textContent="Created. Link: "+tnLink(c);$("tn_p").value="";$("tn_c").value="";$("tn_n").value="";$("tn_u").value="";tnList()}
+  else m.textContent="Not created. Check your MPL organiser login, and that the code is new."}).catch(function(){m.textContent="Could not reach the database. Run the new supabase-schema.sql once in Supabase."})};
+document.addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-tcv]"):null;if(!b)return;var c=b.getAttribute("data-tcv"),box=$("tnv_"+c),cr=tnCred();if(!box)return;
+ if(!cr){box.textContent="Enter your MPL organiser login above first.";return}box.textContent="Loading...";
+ fetch(DBURL+"/rest/v1/rpc/mpl_child_view",{method:"POST",headers:sbH(),body:JSON.stringify({ou:cr.u,op:cr.p,code:c})}).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(a){
+  if(a===null){box.textContent="Wrong MPL organiser login.";return}
+  var by={};(a||[]).forEach(function(x){by[String(x.k).split("~")[1]]=x});
+  var rows=CPL.filter(function(q){return by[q[0]]}).map(function(q){var x=by[q[0]];return'<tr><td>'+esc(q[1])+'</td><td>'+esc(x.usr||"-")+'</td><td><b>'+esc(x.pw)+'</b></td></tr>'}).join("");
+  box.innerHTML=rows?'<table class="cbtbl" style="width:100%"><thead><tr><th>Where</th><th>User</th><th>Password</th></tr></thead><tbody>'+rows+'</tbody></table>':"No saved passwords for this tournament (it was created before this feature). Open it and use Change passwords to set them again."}).catch(function(){box.textContent="Could not load. Run the new supabase-schema.sql once in Supabase."})});
 document.addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-tcp]"):null;if(!b)return;var l=tnLink(b.getAttribute("data-tcp"));try{navigator.clipboard.writeText(l).then(function(){toast("Link copied.")},function(){toast(l)})}catch(x){toast(l)}});
 function openMo(id){$(id).classList.remove("hide")}
 function closeMo(id){$(id).classList.add("hide")}
